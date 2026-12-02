@@ -13,7 +13,6 @@ st.set_page_config(
     layout="wide"
 )
 
-
 # ======================
 # Helper Functions
 # ======================
@@ -42,6 +41,11 @@ def is_valid_email(email: str) -> bool:
 
 def sanitize_email(email: str) -> str:
     return re.sub(r"[^a-zA-Z0-9]", "_", email.lower().strip())
+
+
+def generate_verification_code(length: int = 6) -> str:
+    """Generate a random 6-digit verification code"""
+    return "".join(random.choices(string.digits, k=length))
 
 
 def read_csv_chinese_safe(filepath_or_buffer):
@@ -102,25 +106,24 @@ def normalize_columns(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-# ==================== SESSION STATE ====================
+# ======================
+# Session State Init
+# ======================
 defaults = {
     "logged_in": False,
     "user_email": None,
     "code_sent": False,
     "verification_code": None,
     "pending_email": None,
-    "unlocked_bytes": None,
-    "unlocked_name": None,
-    "df": None,
-    "combined_df": None,
 }
+
 for key, value in defaults.items():
     if key not in st.session_state:
         st.session_state[key] = value
 
 
 # ======================
-# Sidebar - Login
+# Sidebar - Login with Email (Verification Code)
 # ======================
 st.sidebar.header("🔐 Login with Email")
 
@@ -129,6 +132,7 @@ if not st.session_state.logged_in:
         with st.sidebar.form("email_form"):
             email = st.text_input("Email address", placeholder="you@example.com")
             send_btn = st.form_submit_button("Send Verification Code", use_container_width=True, type="primary")
+
             if send_btn:
                 email = email.strip().lower()
                 if not email:
@@ -174,19 +178,35 @@ else:
     if st.sidebar.button("Logout", use_container_width=True):
         for key in defaults:
             st.session_state[key] = defaults[key]
+        # Also clear data
+        for key in ["expenses", "income"]:
+            if key in st.session_state:
+                del st.session_state[key]
         st.rerun()
 
+
+# Support the Writer
 st.sidebar.markdown("---")
 st.sidebar.subheader("💖 Support the Writer")
 st.sidebar.markdown(
     '''
     <a href="https://www.buymeacoffee.com/itmasterngw" target="_blank">
         <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" 
-             alt="Buy Me A Coffee" style="height: 60px !important; width: 217px !important;">
+             alt="Buy Me A Coffee" style="height: 50px !important; width: 180px !important;">
     </a>
     ''',
     unsafe_allow_html=True
 )
+
+
+# ======================
+# Stop if not logged in
+# ======================
+if not st.session_state.logged_in:
+    st.title("💰 Expense Tracker")
+    st.info("👈 Please login with your email in the sidebar to continue.")
+    st.stop()
+
 
 # ======================
 # User Data Setup
@@ -210,6 +230,7 @@ INCOME_COLUMNS = [
 ]
 
 CURRENCIES = ["HKD", "RMB", "JPY", "USD", "EUR"]
+
 
 # ---- Expenses ----
 if "expenses" not in st.session_state:
