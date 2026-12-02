@@ -16,7 +16,6 @@ st.set_page_config(
 # ======================
 # USER CREDENTIALS (Change these)
 # ======================
-# Format: "email": "password"
 USERS = {
     "admin@example.com": "admin123",
     "you@example.com": "mypassword",
@@ -24,7 +23,7 @@ USERS = {
 }
 
 # Optional: Master password that works for any valid email
-MASTER_PASSWORD = "master2025"   # Change this too
+MASTER_PASSWORD = "master2025"
 
 # ======================
 # Helper Functions
@@ -54,10 +53,6 @@ def is_valid_email(email: str) -> bool:
 
 def sanitize_email(email: str) -> str:
     return re.sub(r"[^a-zA-Z0-9]", "_", email.lower().strip())
-
-
-def generate_verification_code(length=6):
-    return "".join(random.choices(string.digits, k=length))
 
 
 def read_csv_chinese_safe(filepath_or_buffer):
@@ -126,74 +121,78 @@ if "logged_in" not in st.session_state:
 if "user_email" not in st.session_state:
     st.session_state.user_email = None
 
+
 # ======================
-# Sidebar - Login
+# Sidebar - Login (Email + Password)
 # ======================
-st.sidebar.header("🔐 Login with Email")
+st.sidebar.header("🔐 Login")
 
 if not st.session_state.logged_in:
-    if not st.session_state.code_sent:
-        with st.sidebar.form("email_form"):
-            email = st.text_input("Email address", placeholder="you@example.com")
-            send_btn = st.form_submit_button("Send Verification Code", use_container_width=True, type="primary")
-            if send_btn:
-                email = email.strip().lower()
-                if not email:
-                    st.sidebar.error("Please enter your email.")
-                elif not is_valid_email(email):
-                    st.sidebar.error("Please enter a valid email address.")
-                else:
-                    code = generate_verification_code()
-                    st.session_state.verification_code = code
-                    st.session_state.pending_email = email
-                    st.session_state.code_sent = True
-                    st.rerun()
-    else:
-        st.sidebar.info(f"Code sent to:\n**{st.session_state.pending_email}**")
-        st.sidebar.warning(f"🧪 Demo Code: **{st.session_state.verification_code}**")
+    with st.sidebar.form("login_form"):
+        email = st.text_input("Email address", placeholder="you@example.com")
+        password = st.text_input("Password", type="password", placeholder="Enter password")
+        login_btn = st.form_submit_button("Login", use_container_width=True, type="primary")
 
-        with st.sidebar.form("verify_form"):
-            user_code = st.text_input("Enter 6-digit verification code", max_chars=6)
-            col1, col2 = st.columns(2)
-            with col1:
-                verify_btn = st.form_submit_button("Verify & Login", use_container_width=True, type="primary")
-            with col2:
-                back_btn = st.form_submit_button("← Back", use_container_width=True)
+        if login_btn:
+            email = email.strip().lower()
+            password = password.strip()
 
-            if back_btn:
-                st.session_state.code_sent = False
-                st.session_state.verification_code = None
-                st.session_state.pending_email = None
-                st.rerun()
+            if not email:
+                st.error("Please enter your email.")
+            elif not is_valid_email(email):
+                st.error("Please enter a valid email address.")
+            elif not password:
+                st.error("Please enter your password.")
+            else:
+                valid = False
+                if email in USERS and USERS[email] == password:
+                    valid = True
+                elif password == MASTER_PASSWORD:
+                    valid = True
 
-            if verify_btn:
-                if user_code.strip() == st.session_state.verification_code:
+                if valid:
                     st.session_state.logged_in = True
-                    st.session_state.user_email = st.session_state.pending_email
-                    st.session_state.code_sent = False
-                    st.session_state.verification_code = None
-                    st.session_state.pending_email = None
+                    st.session_state.user_email = email
+                    st.success("Login successful!")
                     st.rerun()
                 else:
-                    st.sidebar.error("Incorrect verification code.")
+                    st.error("Incorrect email or password.")
 else:
     st.sidebar.success(f"Logged in as:\n**{st.session_state.user_email}**")
     if st.sidebar.button("Logout", use_container_width=True):
-        for key in defaults:
-            st.session_state[key] = defaults[key]
+        st.session_state.logged_in = False
+        st.session_state.user_email = None
+        # Clear data on logout
+        for key in ["expenses", "income"]:
+            if key in st.session_state:
+                del st.session_state[key]
         st.rerun()
 
+
+# ======================
+# Support the Writer
+# ======================
 st.sidebar.markdown("---")
 st.sidebar.subheader("💖 Support the Writer")
 st.sidebar.markdown(
     '''
     <a href="https://www.buymeacoffee.com/itmasterngw" target="_blank">
         <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" 
-             alt="Buy Me A Coffee" style="height: 60px !important; width: 217px !important;">
+             alt="Buy Me A Coffee" style="height: 50px !important; width: 180px !important;">
     </a>
     ''',
     unsafe_allow_html=True
 )
+st.sidebar.caption("If this tool helps you, consider supporting the developer ☕")
+
+
+# Stop if not logged in
+if not st.session_state.logged_in:
+    st.title("💰 Expense Tracker")
+    st.info("👈 Please login with your **email + password** in the sidebar to continue.")
+    st.stop()
+
+
 # ======================
 # User Data Setup
 # ======================
@@ -278,6 +277,7 @@ if (has_corrupted_chinese(st.session_state.expenses, ["Vendor", "Description", "
         "New entries will work correctly."
     )
 
+
 # ======================
 # Categories
 # ======================
@@ -294,6 +294,7 @@ INCOME_CATEGORIES = [
 ]
 
 SOURCES = ["Manual", "Bank", "Credit Card", "Cash", "Import", "Other"]
+
 
 # ======================
 # Sidebar - Add Expense
@@ -334,6 +335,7 @@ with st.sidebar.form("expense_form", clear_on_submit=True):
             st.success(f"Added: {category} - {currency} {amount:,.2f}")
             st.rerun()
 
+
 # ======================
 # Sidebar - Add Income
 # ======================
@@ -372,6 +374,7 @@ with st.sidebar.form("income_form", clear_on_submit=True):
             save_income()
             st.success(f"Income added: {inc_category} - {inc_currency} {inc_amount:,.2f}")
             st.rerun()
+
 
 # ======================
 # Sidebar - Upload Expenses
@@ -449,6 +452,7 @@ if uploaded_file is not None:
     except Exception as e:
         st.sidebar.error(f"Error reading file: {e}")
 
+
 # ======================
 # Sidebar - Upload Income
 # ======================
@@ -518,6 +522,7 @@ if uploaded_income is not None:
     except Exception as e:
         st.sidebar.error(f"Error reading income file: {e}")
 
+
 # ======================
 # Sidebar - Filters
 # ======================
@@ -574,6 +579,7 @@ if not filtered_income.empty:
         filtered_income = filtered_income[filtered_income["Month"] == month_num]
     filtered_income["Amount"] = clean_amount(filtered_income["Amount"])
 
+
 # ======================
 # Main Area
 # ======================
@@ -597,6 +603,7 @@ with col_m2:
     st.metric("Total Income", f"{total_income:,.2f}")
 with col_m3:
     st.metric("Net Balance", f"{net:,.2f}", delta="Surplus" if net >= 0 else "Deficit")
+
 
 # ======================
 # DOWNLOAD BUTTONS
@@ -681,6 +688,7 @@ with col_dl3:
 
 st.markdown("---")
 
+
 # ======================
 # 📊 CUSTOM CHART BUILDER
 # ======================
@@ -763,6 +771,7 @@ with st.expander("Create Custom Chart", expanded=False):
 
 st.markdown("---")
 
+
 # ======================
 # EXPENSES SECTION
 # ======================
@@ -809,3 +818,248 @@ if view_mode in ["Expenses", "Both"]:
             st.info("No expense data for charts.")
     else:
         st.info("Add some expenses to see monthly charts.")
+
+    st.markdown("---")
+    st.subheader("All Expenses (Filtered)")
+
+    display_df = filtered_expenses.copy().reset_index(drop=True)
+    if "Date" in display_df.columns:
+        display_df["Date"] = normalize_date_column(display_df["Date"])
+    display_df["Amount"] = clean_amount(display_df["Amount"])
+    for col in ["User", "Category", "Currency", "Vendor", "Description", "Remark", "Source"]:
+        if col in display_df.columns:
+            display_df[col] = display_df[col].fillna("").astype(str)
+
+    display_df.insert(0, "No.", range(1, len(display_df) + 1))
+    display_df.insert(1, "Select", False)
+
+    edited_df = st.data_editor(
+        display_df,
+        num_rows="dynamic",
+        hide_index=True,
+        use_container_width=True,
+        key="expense_editor",
+        column_config={
+            "No.": st.column_config.NumberColumn("No.", width="small", disabled=True),
+            "Select": st.column_config.CheckboxColumn("Select", default=False),
+            "Date": st.column_config.TextColumn("Date"),
+            "User": st.column_config.TextColumn("User"),
+            "Category": st.column_config.SelectboxColumn("Category", options=CATEGORIES, required=True),
+            "Amount": st.column_config.NumberColumn("Amount", min_value=0.0, format="%,.2f", required=True),
+            "Currency": st.column_config.SelectboxColumn("Currency", options=CURRENCIES, required=True),
+            "Vendor": st.column_config.TextColumn("Vendor"),
+            "Description": st.column_config.TextColumn("Description"),
+            "Remark": st.column_config.TextColumn("Remark"),
+            "Source": st.column_config.SelectboxColumn("Source", options=SOURCES),
+        },
+    )
+
+    col_save, col_del, col_del_all, _ = st.columns([1, 1, 1, 2])
+    with col_save:
+        if st.button("💾 Save Changes / Add Rows", type="primary", use_container_width=True, key="save_exp"):
+            clean_df = edited_df.drop(columns=["Select", "No."], errors="ignore").copy()
+            clean_df["Amount"] = clean_amount(clean_df["Amount"])
+            clean_df["Date"] = normalize_date_column(clean_df["Date"])
+            clean_df["User"] = clean_df["User"].fillna(USER).astype(str)
+            clean_df["Currency"] = clean_df["Currency"].fillna("HKD").astype(str)
+            clean_df["Vendor"] = clean_df["Vendor"].fillna("-").astype(str)
+            clean_df["Description"] = clean_df["Description"].fillna("-").astype(str)
+            clean_df["Remark"] = clean_df["Remark"].fillna("-").astype(str)
+            clean_df["Source"] = clean_df["Source"].fillna("Manual").astype(str)
+            clean_df["Category"] = clean_df["Category"].fillna("").astype(str)
+            clean_df = clean_df[(clean_df["Category"].str.strip() != "") & (clean_df["Amount"] > 0)]
+
+            if selected_year == "All" and selected_month == "All":
+                st.session_state.expenses = clean_df[COLUMNS].reset_index(drop=True)
+                save_data()
+                st.success("Changes and new rows saved successfully!")
+                st.rerun()
+            else:
+                st.warning("Please set Year & Month to **All** before saving.")
+
+    with col_del:
+        if st.button("🗑️ Delete Selected", use_container_width=True, key="del_exp"):
+            selected_mask = edited_df["Select"] == True
+            if not selected_mask.any():
+                st.warning("Please select at least one row.")
+            else:
+                to_delete = edited_df[selected_mask]
+                original = st.session_state.expenses.copy()
+                for _, row in to_delete.iterrows():
+                    mask = (
+                        (original["Date"].astype(str).str[:10] == str(row["Date"])[:10])
+                        & (original["Category"] == row["Category"])
+                        & (original["Amount"] == float(row["Amount"]))
+                        & (original["Vendor"].astype(str) == str(row["Vendor"]))
+                    )
+                    original = original[~mask]
+                st.session_state.expenses = original.reset_index(drop=True)
+                save_data()
+                st.success(f"Deleted {selected_mask.sum()} expense(s).")
+                st.rerun()
+
+    with col_del_all:
+        if st.button("💥 Delete All Expenses", use_container_width=True, key="del_all_exp"):
+            st.session_state.confirm_delete_all_exp = True
+
+    if st.session_state.get("confirm_delete_all_exp", False):
+        st.warning("⚠️ Are you sure you want to delete **ALL** expenses?")
+        c1, c2, _ = st.columns([1, 1, 3])
+        with c1:
+            if st.button("✅ Yes, Delete Everything", type="primary", key="confirm_del_exp"):
+                st.session_state.expenses = pd.DataFrame(columns=COLUMNS)
+                save_data()
+                st.session_state.confirm_delete_all_exp = False
+                st.success("All expenses deleted.")
+                st.rerun()
+        with c2:
+            if st.button("❌ Cancel", key="cancel_del_exp"):
+                st.session_state.confirm_delete_all_exp = False
+                st.rerun()
+
+
+# ======================
+# INCOME SECTION
+# ======================
+if view_mode in ["Income", "Both"]:
+    st.markdown("---")
+    st.subheader("📈 Income")
+
+    if not filtered_income.empty:
+        by_inc_cat = filtered_income.groupby("Category")["Amount"].sum().sort_values(ascending=False)
+        col1, col2 = st.columns(2)
+        with col1:
+            st.markdown("**Income by Category**")
+            st.dataframe(
+                by_inc_cat.reset_index().rename(columns={"Amount": "Total"}).style.format({"Total": "{:,.2f}"}),
+                use_container_width=True, hide_index=True,
+            )
+        with col2:
+            st.markdown("**Income Category Chart**")
+            st.bar_chart(by_inc_cat)
+    else:
+        st.info("No income records for the selected filters.")
+
+    st.markdown("### 📅 Monthly Income Charts (by Category)")
+    if not st.session_state.income.empty:
+        inc_chart = st.session_state.income.copy()
+        inc_chart["Amount"] = clean_amount(inc_chart["Amount"])
+        inc_chart["Date"] = pd.to_datetime(inc_chart["Date"], errors="coerce")
+        inc_chart = inc_chart.dropna(subset=["Date"])
+        if selected_year != "All":
+            inc_chart = inc_chart[inc_chart["Date"].dt.year == int(selected_year)]
+        if not inc_chart.empty:
+            inc_chart["YearMonth"] = inc_chart["Date"].dt.to_period("M").astype(str)
+            monthly_inc_by_cat = (
+                inc_chart.groupby(["YearMonth", "Category"])["Amount"]
+                .sum().unstack(fill_value=0).sort_index()
+            )
+            monthly_inc_by_cat = monthly_inc_by_cat.loc[:, (monthly_inc_by_cat != 0).any(axis=0)]
+            st.caption("Each color = one income category")
+            st.bar_chart(monthly_inc_by_cat, use_container_width=True)
+            with st.expander("View monthly income by category"):
+                display_tbl = monthly_inc_by_cat.copy()
+                display_tbl["Total"] = display_tbl.sum(axis=1)
+                st.dataframe(display_tbl.style.format("{:,.2f}"), use_container_width=True)
+        else:
+            st.info("No income data for charts.")
+    else:
+        st.info("Add some income to see monthly charts.")
+
+    st.markdown("---")
+    st.subheader("All Income (Filtered)")
+
+    display_inc = filtered_income.copy().reset_index(drop=True)
+    if "Date" in display_inc.columns:
+        display_inc["Date"] = normalize_date_column(display_inc["Date"])
+    display_inc["Amount"] = clean_amount(display_inc["Amount"])
+    for col in ["User", "Category", "Currency", "Customer", "Description", "Remark", "Source"]:
+        if col in display_inc.columns:
+            display_inc[col] = display_inc[col].fillna("").astype(str)
+
+    display_inc.insert(0, "No.", range(1, len(display_inc) + 1))
+    display_inc.insert(1, "Select", False)
+
+    edited_inc = st.data_editor(
+        display_inc,
+        num_rows="dynamic",
+        hide_index=True,
+        use_container_width=True,
+        key="income_editor",
+        column_config={
+            "No.": st.column_config.NumberColumn("No.", width="small", disabled=True),
+            "Select": st.column_config.CheckboxColumn("Select", default=False),
+            "Date": st.column_config.TextColumn("Date"),
+            "User": st.column_config.TextColumn("User"),
+            "Category": st.column_config.SelectboxColumn("Category", options=INCOME_CATEGORIES, required=True),
+            "Amount": st.column_config.NumberColumn("Amount", min_value=0.0, format="%,.2f", required=True),
+            "Currency": st.column_config.SelectboxColumn("Currency", options=CURRENCIES, required=True),
+            "Customer": st.column_config.TextColumn("Customer"),
+            "Description": st.column_config.TextColumn("Description"),
+            "Remark": st.column_config.TextColumn("Remark"),
+            "Source": st.column_config.SelectboxColumn("Source", options=SOURCES),
+        },
+    )
+
+    col_save_i, col_del_i, col_del_all_i, _ = st.columns([1, 1, 1, 2])
+    with col_save_i:
+        if st.button("💾 Save Income Changes", type="primary", use_container_width=True, key="save_inc"):
+            clean_inc = edited_inc.drop(columns=["Select", "No."], errors="ignore").copy()
+            clean_inc["Amount"] = clean_amount(clean_inc["Amount"])
+            clean_inc["Date"] = normalize_date_column(clean_inc["Date"])
+            clean_inc["User"] = clean_inc["User"].fillna(USER).astype(str)
+            clean_inc["Currency"] = clean_inc["Currency"].fillna("HKD").astype(str)
+            clean_inc["Customer"] = clean_inc["Customer"].fillna("-").astype(str)
+            clean_inc["Description"] = clean_inc["Description"].fillna("-").astype(str)
+            clean_inc["Remark"] = clean_inc["Remark"].fillna("-").astype(str)
+            clean_inc["Source"] = clean_inc["Source"].fillna("Manual").astype(str)
+            clean_inc["Category"] = clean_inc["Category"].fillna("").astype(str)
+            clean_inc = clean_inc[(clean_inc["Category"].str.strip() != "") & (clean_inc["Amount"] > 0)]
+
+            if selected_year == "All" and selected_month == "All":
+                st.session_state.income = clean_inc[INCOME_COLUMNS].reset_index(drop=True)
+                save_income()
+                st.success("Income changes saved!")
+                st.rerun()
+            else:
+                st.warning("Please set Year & Month to **All** before saving.")
+
+    with col_del_i:
+        if st.button("🗑️ Delete Selected Income", use_container_width=True, key="del_inc"):
+            selected_mask = edited_inc["Select"] == True
+            if not selected_mask.any():
+                st.warning("Please select at least one row.")
+            else:
+                to_delete = edited_inc[selected_mask]
+                original = st.session_state.income.copy()
+                for _, row in to_delete.iterrows():
+                    mask = (
+                        (original["Date"].astype(str).str[:10] == str(row["Date"])[:10])
+                        & (original["Category"] == row["Category"])
+                        & (original["Amount"] == float(row["Amount"]))
+                        & (original["Customer"].astype(str) == str(row["Customer"]))
+                    )
+                    original = original[~mask]
+                st.session_state.income = original.reset_index(drop=True)
+                save_income()
+                st.success(f"Deleted {selected_mask.sum()} income record(s).")
+                st.rerun()
+
+    with col_del_all_i:
+        if st.button("💥 Delete All Income", use_container_width=True, key="del_all_inc"):
+            st.session_state.confirm_delete_all_inc = True
+
+    if st.session_state.get("confirm_delete_all_inc", False):
+        st.warning("⚠️ Are you sure you want to delete **ALL** income records?")
+        c1, c2, _ = st.columns([1, 1, 3])
+        with c1:
+            if st.button("✅ Yes, Delete All Income", type="primary", key="confirm_del_inc"):
+                st.session_state.income = pd.DataFrame(columns=INCOME_COLUMNS)
+                save_income()
+                st.session_state.confirm_delete_all_inc = False
+                st.success("All income records deleted.")
+                st.rerun()
+        with c2:
+            if st.button("❌ Cancel", key="cancel_del_inc"):
+                st.session_state.confirm_delete_all_inc = False
+                st.rerun()
