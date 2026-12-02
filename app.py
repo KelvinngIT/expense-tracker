@@ -13,17 +13,6 @@ st.set_page_config(
     layout="wide"
 )
 
-# ======================
-# USER CREDENTIALS (Change these)
-# ======================
-USERS = {
-    "admin@example.com": "admin123",
-    "you@example.com": "mypassword",
-    # Add more users here
-}
-
-# Optional: Master password that works for any valid email
-MASTER_PASSWORD = "master2025"
 
 # ======================
 # Helper Functions
@@ -113,85 +102,91 @@ def normalize_columns(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-# ======================
-# Session State Init
-# ======================
-if "logged_in" not in st.session_state:
-    st.session_state.logged_in = False
-if "user_email" not in st.session_state:
-    st.session_state.user_email = None
+# ==================== SESSION STATE ====================
+defaults = {
+    "logged_in": False,
+    "user_email": None,
+    "code_sent": False,
+    "verification_code": None,
+    "pending_email": None,
+    "unlocked_bytes": None,
+    "unlocked_name": None,
+    "df": None,
+    "combined_df": None,
+}
+for key, value in defaults.items():
+    if key not in st.session_state:
+        st.session_state[key] = value
 
 
 # ======================
-# Sidebar - Login (Email + Password)
+# Sidebar - Login
 # ======================
-st.sidebar.header("🔐 Login")
+st.sidebar.header("🔐 Login with Email")
 
 if not st.session_state.logged_in:
-    with st.sidebar.form("login_form"):
-        email = st.text_input("Email address", placeholder="you@example.com")
-        password = st.text_input("Password", type="password", placeholder="Enter password")
-        login_btn = st.form_submit_button("Login", use_container_width=True, type="primary")
+    if not st.session_state.code_sent:
+        with st.sidebar.form("email_form"):
+            email = st.text_input("Email address", placeholder="you@example.com")
+            send_btn = st.form_submit_button("Send Verification Code", use_container_width=True, type="primary")
+            if send_btn:
+                email = email.strip().lower()
+                if not email:
+                    st.sidebar.error("Please enter your email.")
+                elif not is_valid_email(email):
+                    st.sidebar.error("Please enter a valid email address.")
+                else:
+                    code = generate_verification_code()
+                    st.session_state.verification_code = code
+                    st.session_state.pending_email = email
+                    st.session_state.code_sent = True
+                    st.rerun()
+    else:
+        st.sidebar.info(f"Code sent to:\n**{st.session_state.pending_email}**")
+        st.sidebar.warning(f"🧪 Demo Code: **{st.session_state.verification_code}**")
 
-        if login_btn:
-            email = email.strip().lower()
-            password = password.strip()
+        with st.sidebar.form("verify_form"):
+            user_code = st.text_input("Enter 6-digit verification code", max_chars=6)
+            col1, col2 = st.columns(2)
+            with col1:
+                verify_btn = st.form_submit_button("Verify & Login", use_container_width=True, type="primary")
+            with col2:
+                back_btn = st.form_submit_button("← Back", use_container_width=True)
 
-            if not email:
-                st.error("Please enter your email.")
-            elif not is_valid_email(email):
-                st.error("Please enter a valid email address.")
-            elif not password:
-                st.error("Please enter your password.")
-            else:
-                valid = False
-                if email in USERS and USERS[email] == password:
-                    valid = True
-                elif password == MASTER_PASSWORD:
-                    valid = True
+            if back_btn:
+                st.session_state.code_sent = False
+                st.session_state.verification_code = None
+                st.session_state.pending_email = None
+                st.rerun()
 
-                if valid:
+            if verify_btn:
+                if user_code.strip() == st.session_state.verification_code:
                     st.session_state.logged_in = True
-                    st.session_state.user_email = email
-                    st.success("Login successful!")
+                    st.session_state.user_email = st.session_state.pending_email
+                    st.session_state.code_sent = False
+                    st.session_state.verification_code = None
+                    st.session_state.pending_email = None
                     st.rerun()
                 else:
-                    st.error("Incorrect email or password.")
+                    st.sidebar.error("Incorrect verification code.")
 else:
     st.sidebar.success(f"Logged in as:\n**{st.session_state.user_email}**")
     if st.sidebar.button("Logout", use_container_width=True):
-        st.session_state.logged_in = False
-        st.session_state.user_email = None
-        # Clear data on logout
-        for key in ["expenses", "income"]:
-            if key in st.session_state:
-                del st.session_state[key]
+        for key in defaults:
+            st.session_state[key] = defaults[key]
         st.rerun()
 
-
-# ======================
-# Support the Writer
-# ======================
 st.sidebar.markdown("---")
 st.sidebar.subheader("💖 Support the Writer")
 st.sidebar.markdown(
     '''
     <a href="https://www.buymeacoffee.com/itmasterngw" target="_blank">
         <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" 
-             alt="Buy Me A Coffee" style="height: 50px !important; width: 180px !important;">
+             alt="Buy Me A Coffee" style="height: 60px !important; width: 217px !important;">
     </a>
     ''',
     unsafe_allow_html=True
 )
-st.sidebar.caption("If this tool helps you, consider supporting the developer ☕")
-
-
-# Stop if not logged in
-if not st.session_state.logged_in:
-    st.title("💰 Expense Tracker")
-    st.info("👈 Please login with your **email + password** in the sidebar to continue.")
-    st.stop()
-
 
 # ======================
 # User Data Setup
